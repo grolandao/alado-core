@@ -99,6 +99,23 @@ gancho("/Script/Pal.PalPlayerController:EnterChat_Receive", ALADO_PERMISSAO, [th
 Só vale para função **nativa** (`/Script/...`) chamada pela rede ou pelo motor. Quando um Blueprint chama a função direto, o core deixa
 passar sem avisar. Ganchos só podem ser criados em `iniciar()`.
 
+## Arquivos JSON
+
+Quem escreve a configuração não é programador. O mesmo padrão em todos os módulos evita erro:
+
+- **Um arquivo por coisa** (um kit, um boost, um modo), com um `_modelo.json` que tem todas as chaves comentadas.
+- **Chaves fixas**, em português, minúsculas, sem acento e com `_`. Use as mesmas dos outros módulos: `ativo`, `nome`, `descricao`, `quem`, `aviso`.
+- **Valor em lista fechada**, nunca frase livre. Se o jogo já tem o valor, use o dele, igual: `"ItemAndEquipment"`. Errou? O erro mostra os que existem.
+- **Item, Pal, passiva e golpe só pelo id**: `"PalSphere_Mega"`. O nome serve para procurar numa lista e nos comandos do chat. Escreveu o nome ou errou o
+  id? O erro diz o id certo.
+- **Tempo é o número colado na unidade**, e só `s`, `min`, `h` e `d`: `"30min"`, `"24h"`, `"7d"`, `"1d 12h"`. Um mês é `"30d"`. Quando fizer sentido, também
+  `"uma_vez"` e `"sempre"`. Outra grafia (`"7 dias"`) é erro, e o erro mostra o valor pronto para copiar. No chat o comando pode aceitar mais.
+- **Sim e não** é `true` e `false`; número é número, sem aspas.
+- **Toda chave tem padrão**, e o padrão é o mais seguro. Um arquivo errado fica de fora sem atrapalhar os outros.
+- **O erro diz** o arquivo, o problema e o que fazer.
+
+Exemplo: o [alado-kits](https://github.com/grolandao/alado-kits), desde a 1.1.0.
+
 ## Usar a API do Unreal
 
 O contrato (`alado.hpp`) não depende do UE4SS: o módulo compila em segundos e não quebra quando o UE4SS muda. Para ler o jogo direto,

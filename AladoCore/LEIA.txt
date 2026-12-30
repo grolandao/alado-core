@@ -1,0 +1,18 @@
+alado-core 1.0.0, para o servidor dedicado de Palworld 1.1.1 no Linux.
+Precisa do alado-ue4ss: https://github.com/grolandao/alado-ue4ss
+
+INSTALAR
+  1. Pare o servidor.
+  2. Copie esta pasta AladoCore inteira para Pal/Binaries/Linux/ue4ss/Mods/
+  3. Ligue o servidor. O UE4SS.log mostra: [alado] 37 ações prontas
+
+Não precisa mexer no mods.txt: o enabled.txt desta pasta já liga o mod. Para desligar, apague o enabled.txt.
+
+CONFIGURAR (não é obrigatório)
+  modulos.json   quais módulos ligar
+  config.json    todo o resto; a API HTTP vem desligada
+
+ATUALIZAR
+  Copie a pasta nova por cima, menos o modulos.json e o config.json, que são seus.
+
+Documentação, exemplos e código: https://github.com/grolandao/alado-core

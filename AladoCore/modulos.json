@@ -1,0 +1,18 @@
+// modulos.json: o cadastro dos módulos. Lido quando o servidor liga. O resto da configuração do core está no config.json.
+//
+// Cada módulo é um mod separado, na pasta dele, ao lado da do AladoCore: Mods/AladoOla/modulo.so
+// Quem liga o módulo é esta lista: ele NÃO vai no mods.txt do UE4SS. O config.json do módulo fica na pasta dele.
+//
+//   "AladoOla"                                  a pasta AladoOla, dentro da "pasta" aí embaixo
+//   "/srv/outros/AladoOla"                      uma pasta em qualquer lugar
+//   { "pasta": "AladoOla", "ativo": false }     fica na lista, mas desligado
+//   { "pasta": "AladoOla", "api": false }       ligado, mas sem oferecer as ações dele na API
+//
+// A ordem não importa: o core liga antes quem é usado por outro.
+{
+  // onde ficam as pastas dos módulos: a partir da pasta do AladoCore (".." = Mods/), ou um caminho que começa com /
+  "pasta": "..",
+
+  "modulos": [
+  ]
+}

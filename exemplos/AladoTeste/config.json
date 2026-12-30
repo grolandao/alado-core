@@ -1,0 +1,8 @@
+// Os comandos mudam o personagem de quem digita: só quem está em "quem" pode usar. Não deixe ligado num servidor de verdade.
+{
+  // uids de quem pode, ou ["*"] para todos. Quem digita sem poder recebe o próprio uid na tela, para copiar daqui
+  "quem": [],
+
+  // itens do !kit
+  "kit": { "PalSphere_Mega": 50, "Baked_Berries": 20 }
+}

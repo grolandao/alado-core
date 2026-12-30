@@ -1,0 +1,14 @@
+// Só para o servidor de teste (testes/api.py)
+{
+  "log": { "modulos": { "ola": "detalhe" }, "eventos": ["core.*", "modulo.*"] },
+  "api": {
+    "ligada": true,
+    "limite_por_minuto": 100000,
+    "usuarios": [
+      { "usuario": "tudo", "senha": "senha-de-teste-1", "permissoes": ["*"] },
+      { "usuario": "pouco", "senha": "senha-de-teste-1", "permissoes": ["item.buscar", "item.ver"] },
+      { "usuario": "bloqueia", "senha": "senha-de-teste-1", "permissoes": [] },
+      { "usuario": "inativo", "ativo": false, "senha": "senha-de-teste-1", "permissoes": ["*"] }
+    ]
+  }
+}

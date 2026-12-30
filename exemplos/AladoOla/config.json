@@ -1,0 +1,5 @@
+// A configuração é do módulo: ele escolhe o nome e o sentido de cada opção
+{
+  "saudacao": "Bem-vindo",
+  "avisar_ao_entrar": true
+}

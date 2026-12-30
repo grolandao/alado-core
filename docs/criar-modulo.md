@@ -1,0 +1,143 @@
+# Criar um módulo
+
+Um módulo é um mod em C++, com repositório e pasta próprios, que o AladoCore carrega. Ele não aparece no `mods.txt`: quem liga é o
+`modulos.json` do core.
+
+## O repositório
+
+```
+alado-ola/
+  AladoOla/            o nome da pasta é o nome que vai no servidor
+    src/main.cpp
+    config.json        opcional; a configuração é sua
+    CMakeLists.txt     só se usar a API do Unreal
+  scripts/instalar.sh  uma cópia de scripts/instalar-modulo.sh do alado-core
+  README.md
+```
+
+Comece copiando [`exemplos/AladoOla`](../exemplos/AladoOla). Com o `alado-core` e o `alado-ue4ss` clonados ao lado:
+
+```bash
+../alado-core/scripts/compilar-modulo.sh AladoOla          # sai em saida/AladoOla/
+scripts/instalar.sh /caminho/do/PalServer saida/AladoOla
+```
+
+Depois ponha `"AladoOla"` no `modulos.json` e ligue o servidor.
+
+## A classe
+
+```cpp
+#include <alado/alado.hpp>
+using alado::Json;
+
+struct Xp : alado::Modulo {
+    void iniciar() override { /* tudo é criado aqui */ }
+};
+//           classe  nome  versão   precisa      usa se tiver
+ALADO_MODULO(Xp,     "xp", "1.0.0", "comandos",  "janela")
+```
+
+`precisa`: sem eles o módulo não liga. `usa`: se existirem, ligam antes. Nomes separados por vírgula.
+
+| Quero | Uso |
+|---|---|
+| Minha configuração | `config.value("taxa", 1.5)` (o `config.json` da pasta do módulo) |
+| Minha pasta | `pasta()` |
+| Log | `info`, `aviso`, `erro`, `detalhe`, `registrar` ([log.md](log.md)) |
+| Criar uma ação | `acao(nome, definição, função)` |
+| Chamar uma ação de qualquer um | `chamar("item.dar", {{"jogador", uid}, {"item", "PalSphere"}})` |
+| Avisar que algo aconteceu | `emitir("xp.subiu", {{"uid", uid}})` |
+| Ouvir | `ouvir("jogador.*", função)` |
+| Repetir, ou esperar | `a_cada(ms, função)`, `depois(ms, função)`, `parar(id)` |
+| Ver ou barrar uma função do jogo | `gancho(função, fase, função)` |
+| Oferecer funções C a outro módulo | `publicar`, `servico` |
+
+## Ações: a sua API de graça
+
+```cpp
+acao("xp.dar", R"({
+    "descricao": "dá experiência",
+    "parametros": {
+        "jogador":    { "tipo": "jogador", "obrigatorio": true },
+        "quantidade": { "tipo": "inteiro", "min": 1, "max": 100000, "padrao": 100 }
+    }
+})", [this](const Json& d) {
+    if (!dar(d["jogador"], d["quantidade"])) return alado::falha(422, "recusado", "o jogo não aceitou");
+    return alado::certo({{"dado", d["quantidade"]}});
+});
+```
+
+Só com isso existem `POST /v1/acoes/xp.dar`, `alado.chamar("xp.dar", ...)` no Lua e `chamar("xp.dar", ...)` nos outros módulos. O core
+confere os parâmetros **antes** de chamar você, cuida da permissão, do intervalo e do log.
+
+| Tipo | Chega para você |
+|---|---|
+| `texto`, `inteiro`, `numero`, `booleano`, `objeto`, `lista` | o próprio, dentro de `min`/`max`/`valores` |
+| `jogador` | sempre o uid de quem está online, mesmo que tenham mandado o nome |
+| `item` | o id certo de um item que existe no jogo |
+
+`"leitura": true` libera o GET e marca que a ação não muda nada. `"api": false` deixa a ação fora da API. O nome é `grupo.acao`, em
+minúsculas; use o nome do seu módulo como grupo.
+
+## Ganchos
+
+```cpp
+gancho("/Script/Pal.PalPlayerController:EnterChat_Receive", ALADO_PERMISSAO, [this](alado::Chamada& c) {
+    if (c.texto("Message") != "!ola") return;
+    c.cancelar();              // a função do jogo não roda, nem os ganchos seguintes
+    info(c.uid() + " disse olá");
+});
+```
+
+| Fase | Para quê |
+|---|---|
+| `ALADO_SEGURANCA` | barrar abuso |
+| `ALADO_PERMISSAO` | regras: pode ou não pode |
+| `ALADO_VALOR` | mudar um valor: `if (auto* v = c.parametro<int>("Damage")) *v = 0;` |
+| `ALADO_DEPOIS` | reagir ao que já aconteceu |
+
+Só vale para função **nativa** (`/Script/...`) chamada pela rede ou pelo motor. Quando um Blueprint chama a função direto, o core deixa
+passar sem avisar. Ganchos só podem ser criados em `iniciar()`.
+
+## Usar a API do Unreal
+
+O contrato (`alado.hpp`) não depende do UE4SS: o módulo compila em segundos e não quebra quando o UE4SS muda. Para ler o jogo direto,
+ponha um `CMakeLists.txt` como o de [`exemplos/AladoOlaUnreal`](../exemplos/AladoOlaUnreal). `objeto(uid, ALADO_CORPO)` dá o ponteiro do
+jogador. As regras de quem mexe na memória do jogo estão no
+[guia do alado-ue4ss](https://github.com/grolandao/alado-ue4ss/blob/main/docs/guia-de-mods.md).
+
+## Regras
+
+1. Tudo roda na thread do jogo. Não demore: 1 ms aqui é 1 ms para todos os jogadores.
+2. Exceção de C++ é segurada e vai para o log. **Ponteiro errado derruba o servidor**: disso ninguém protege.
+3. Não guarde ponteiro do jogo nem o que recebeu numa chamada. Guarde o uid e peça de novo.
+4. Não crie thread que chame o core.
+5. Teste num servidor separado antes do de verdade.
+
+## AladoTeste: os comandos de teste
+
+[`exemplos/AladoTeste`](../exemplos/AladoTeste) serve para conferir as ações jogando e de modelo para um módulo de comandos. Compile, copie
+a pasta `exemplos/saida/AladoTeste` para `Mods/`, ponha `"AladoTeste"` no `modulos.json` e o seu uid em `"quem"`, no `config.json` dele.
+Quem não está na lista recebe o próprio uid na tela ao digitar um comando.
+
+| Comando | O que faz | Ação do core |
+|---|---|---|
+| `!ajuda` | abre uma janela com esta lista | `mensagem.janela` |
+| `!tele` | teleporta 30 m à frente; montado, desce antes | `jogador.teleportar` |
+| `!seguro` | leva ao ponto seguro que o jogo escolhe | `jogador.ponto_seguro` |
+| `!desmontar` | **desce da montaria** | `jogador.desmontar` |
+| `!recolher` | guarda o Pal que está fora | `jogador.recolher_pal` |
+| `!pals` | mostra os Pals do time | `jogador.time` |
+| `!nome` | troca o nome por 8 segundos e devolve | `jogador.renomear` |
+| `!kit` | dá os itens de `"kit"`, no `config.json` | `item.dar` |
+| `!janela` | abre uma janela longa, para testar a rolagem | `mensagem.janela` |
+| `!atrib` | mostra nível, XP e pontos | `jogador.atributos` |
+| `!xp` | dá 5.000 de XP | `jogador.dar_xp` |
+| `!nivel` | sobe 5 níveis | `jogador.mudar_nivel` |
+| `!desce` | **desce de nível**: volta ao 10 e zera os atributos (não tem a ver com a montaria) | `jogador.mudar_nivel` |
+| `!pontos` | +5 em vida e +3 pontos livres | `jogador.mudar_atributos` |
+| `!redist` | devolve os pontos dos atributos | `jogador.redistribuir` |
+| `!taxa` | XP 2x e drop 5x por 1 minuto | `mundo.mudar_taxa` |
+| `!noite`, `!dia` | 23h e 12h | `mundo.mudar_horario` |
+
+Os comandos mudam o personagem de verdade: não deixe este módulo ligado num servidor aberto ao público.

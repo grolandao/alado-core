@@ -1,0 +1,1 @@
+Este arquivo liga o OlaLua no UE4SS. Para desligar, apague.

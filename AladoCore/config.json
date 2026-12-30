@@ -1,0 +1,177 @@
+// config.json: tudo o que dá para ajustar no AladoCore. Aceita comentários. Lido quando o servidor liga.
+// Opção apagada daqui volta ao padrão, que é o valor abaixo. Os módulos são cadastrados no modulos.json.
+{
+  "log": {
+    // o que é escrito no log: este nível e os mais graves (erro, aviso, info, detalhe)
+    "nivel": "info",
+
+    // nível próprio de um módulo, por exemplo {"xp": "detalhe"}
+    "modulos": {},
+
+    // gravar também em logs/, um arquivo por módulo e por dia (o UE4SS.log recebe sempre)
+    "arquivo": true,
+
+    // onde gravar: dentro da pasta do AladoCore, ou um caminho que começa com /
+    "pasta": "logs",
+
+    // formato das linhas em logs/ (texto, json)
+    "formato": "texto",
+
+    // apagar os arquivos de log mais velhos que isto (1 a 3650)
+    "dias": 14,
+
+    // tamanho máximo de cada arquivo por dia (1 a 10000)
+    "max_mb": 50,
+
+    // juntar a mesma linha repetida dentro deste tempo (0 = não juntar) (0 a 3600)
+    "repetidas_s": 10,
+
+    // quantas linhas ficam na memória para a ação log.ler (0 a 10000)
+    "memoria": 500,
+
+    // campos que aparecem como *** no log e nos registros
+    "esconder": ["senha","token","password","secret"],
+
+    // eventos gravados em logs/registros/, por exemplo ["chat.*", "jogador.*"]
+    "eventos": [],
+
+    // escrever cada ação pedida pela API: quem pediu, o quê e o resultado (também em logs/registros/api)
+    "acoes": true
+  },
+
+  "jogadores": {
+    // de quanto em quanto tempo ver quem entrou, carregou e saiu (250 a 60000)
+    "intervalo_ms": 1000
+  },
+
+  "lua": {
+    // deixar mods Lua chamarem as ações
+    "ligado": true,
+
+    // ações que o Lua pode chamar
+    "permissoes": ["*"]
+  },
+
+  "eventos": {
+    // quantos eventos ficam na memória para a API e o Lua lerem (100 a 100000)
+    "guardar": 2000,
+
+    // eventos que não devem acontecer, por exemplo ["chat.*"]
+    "desligados": []
+  },
+
+  "ganchos": {
+    // ganchos a desligar: "modulo" ou "modulo:NomeDaFuncao"
+    "desligados": [],
+
+    // mudar a ordem de um módulo dentro da fase, por exemplo {"modulo": 5}
+    "ordem": {}
+  },
+
+  "itens": {
+    // recusar item que não está em tabelas/itens.json, mesmo se o jogo conhecer
+    "somente_da_tabela": false,
+
+    // ids de item que nenhuma ação pode dar
+    "bloqueados": []
+  },
+
+  "mensagem": {
+    // tamanho de cada pedaço do aviso privado (o jogo corta texto longo) (20 a 200)
+    "max_caracteres": 80,
+
+    // tirar emoji, que o cliente não mostra
+    "sem_emoji": true,
+
+    // destaque do aviso privado: 1 normal, 2 importante (1 a 2)
+    "prioridade": 2,
+
+    // quanto esperar o jogador terminar de carregar para entregar o aviso (0 a 600)
+    "espera_s": 120
+  },
+
+  "teleporte": {
+    // quanto esperar o jogador descer da montaria antes de teleportar (500 a 10000)
+    "espera_desmontar_ms": 3000,
+
+    // depois de um teleporte, quanto esperar para aceitar outro do mesmo jogador; dois encavalados prendem o jogador na tela de carregamento (3000 a 60000)
+    "intervalo_ms": 10000
+  },
+
+  "taxas": {
+    // dois pedidos na mesma taxa: multiplicar um pelo outro, ou valer só o maior aumento (multiplicar, maior)
+    "juntar": "multiplicar",
+
+    // o maior multiplicador que uma taxa pode ter, com todos os pedidos juntos (1 a 100)
+    "maximo": 10
+  },
+
+  "api": {
+    // abrir a API HTTP
+    "ligada": false,
+
+    // onde escutar; 127.0.0.1 = só esta máquina
+    "endereco": "127.0.0.1",
+
+    // porta TCP (1 a 65535)
+    "porta": 8213,
+
+    // só aceitar estes IPs (vazio = qualquer um que alcance o endereço)
+    "ips": [],
+
+    // usar o último IP do X-Forwarded-For; ligue só com um nginx seu na frente
+    "atras_de_proxy": false,
+
+    // quantos pedidos são atendidos ao mesmo tempo (2 a 64)
+    "threads": 8,
+
+    // quantos pedidos podem esperar a vez no jogo (1 a 10000)
+    "fila_max": 200,
+
+    // quantos pedidos o jogo executa por quadro (1 a 1000)
+    "por_quadro": 20,
+
+    // quanto o cliente espera a resposta (500 a 60000)
+    "espera_ms": 5000,
+
+    // tamanho máximo do pedido (1 a 4096)
+    "corpo_max_kb": 64,
+
+    // pedidos por minuto de cada usuário (1 a 100000)
+    "limite_por_minuto": 240,
+
+    // validade do token do login (1 a 525600)
+    "token_minutos": 720,
+
+    "login": {
+      // senhas erradas seguidas antes de bloquear (1 a 100)
+      "tentativas": 5,
+
+      // tempo do bloqueio (5 a 86400)
+      "bloqueio_s": 60
+    },
+
+    "pedidos": {
+      // por quantos dias lembrar os ids já executados (1 a 3650)
+      "guardar_dias": 30
+    },
+
+    // quem entra na API, com que senha e o que pode pedir
+    // Escreva a senha em texto (10 a 256 caracteres). Quando o servidor liga, o core troca por um resumo que não dá para
+    // desfazer, aqui mesmo. Para mudar a senha, escreva por cima.
+    // "permissoes": "item.dar" = uma ação; "jogador.*" = o grupo; "*" = tudo; "evento.chat.*" = ler eventos
+    "usuarios": [
+      // { "usuario": "loja", "senha": "", "permissoes": ["item.dar", "jogador.buscar", "mensagem.avisar"] },
+      // { "usuario": "bot", "senha": "", "ativo": false, "permissoes": ["core.status", "jogador.*", "evento.*"] }
+    ]
+  },
+
+  // ajuste de qualquer ação, do core ou de um módulo
+  // a lista está em docs/acoes.md, e em GET /v1/acoes com os módulos que você ligou
+  "acoes": {
+    // "mensagem.anunciar": { "intervalo_ms": 5000 },                     tempo mínimo entre duas chamadas
+    // "item.dar": { "limites": { "quantidade": { "max": 100 } } },       aperta ou afrouxa um parâmetro
+    // "jogador.renomear": { "api": false },                              existe só para os módulos e o Lua
+    // "item.cobrar": { "ativa": false }                                  não existe para ninguém
+  }
+}

@@ -50,15 +50,15 @@ ordem (segurança, permissão, valor, depois).
 
 Precisa do **Palworld 1.1.1** com o [alado-ue4ss](https://github.com/grolandao/alado-ue4ss) já instalado.
 
-1. Baixe o `AladoCore-1.0.0.zip` da [página de Releases](https://github.com/grolandao/alado-core/releases) e extraia.
+1. Baixe o `AladoCore-1.1.0.zip` da [página de Releases](https://github.com/grolandao/alado-core/releases) e extraia.
 2. Com o servidor **parado**, copie a pasta `AladoCore` para `Pal/Binaries/Linux/ue4ss/Mods/`.
 3. Ligue o servidor.
 
 Não precisa mexer no `mods.txt`: o `enabled.txt` da pasta já liga o mod. Para atualizar, copie a pasta nova por cima, **menos** o
-`modulos.json` e o `config.json`, que são seus. Ao ligar, o `UE4SS.log` mostra:
+`modulos.json` e o `config.json`, que são seus: os da 1.0.0 continuam valendo como estão. Ao ligar, o `UE4SS.log` mostra:
 
 ```
-[alado] alado-core 1.0.0, contrato 1
+[alado] alado-core 1.1.0, contrato 1
 [alado] 37 ações prontas em 25 ms
 ```
 
@@ -71,7 +71,14 @@ São dois arquivos, em `Mods/AladoCore/`:
 | `modulos.json` | O cadastro dos módulos |
 | `config.json` | Tudo o que dá para ajustar no core |
 
-De fábrica funciona sem mexer em nada. Tudo explicado em [docs/configuracao.md](docs/configuracao.md).
+De fábrica funciona sem mexer em nada. Cada parte do core (itens, mensagens, teleporte, taxas, log, Lua, API...) liga e desliga, e cada ação tem
+limites ajustáveis. Tempo se escreve `"30s"`, `"10min"`, `"24h"`, `"7d"`:
+
+```json
+{ "teleporte": { "intervalo": "30s" }, "guildas": { "ativo": false }, "acoes": { "item.dar": { "limites": { "quantidade": { "max": 100 } } } } }
+```
+
+Tudo explicado em [docs/configuracao.md](docs/configuracao.md).
 
 ## Módulos
 
@@ -162,11 +169,14 @@ scripts/testar.sh                                # os testes que não precisam d
 
 | | |
 |---|---|
-| Configuração, login, permissões, ações, eventos, pedidos repetidos, log | testes automáticos (`scripts/testar.sh`) |
+| Configuração (a da 1.0.0 também), tempo, ligar e desligar, login, permissões, ações, eventos, pedidos repetidos, log | testes automáticos (`scripts/testar.sh`) |
 | API, módulos, módulo que falha de propósito, ganchos, Lua, os 2.489 itens da tabela | num servidor Palworld 1.1.1 real, **sem jogador** (`testes/api.py`) |
-| Avisos, janela, item, inventário, guilda (consulta), Pals, teleporte a pé e montado, XP, nível, atributos, taxas de XP e drop, horário, eventos, módulo e Lua | com **um jogador** conectado, no mesmo servidor |
+| Cada parte desligada: a resposta de cada ação, os módulos de pé, sem gancho do core | no mesmo servidor, **sem jogador** (`testes/desligado.py`) |
+| Os 14 módulos publicados, os mesmos arquivos feitos para a 1.0.0, ligados juntos | sem jogador, três vezes: `config.json` novo, o da 1.0.0 e tudo desligado |
+| Avisos, janela, item, inventário, guilda (consulta), Pals, teleporte a pé e montado, XP, nível, atributos, taxas de XP e drop, horário, eventos, módulo e Lua | com **um jogador** conectado, na 1.0.0. **A 1.1.0 ainda não foi testada com jogador** |
 | Taxa de captura | o jogo recalculou a chance na mesma proporção (metade e dobro), sem lançar esferas |
 | Taxas de spawn e coleta | só o valor escrito e devolvido; o efeito no mundo **não foi medido** |
+| Novidades da 1.1.0 que só aparecem com jogador: `teleporte.montado` em `"recusar"` e os tempos de `mensagem.espera` e `teleporte.*` mudados | **ainda não testadas** jogando |
 | `guilda.renomear`, vários jogadores ao mesmo tempo, muitas horas no ar | **ainda não testados** |
 
 ## Licença

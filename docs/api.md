@@ -35,7 +35,7 @@ Reinicie o servidor. Sem nenhum usuário válido a API não abre. Um usuário pa
 Fora `saude` e `login`, toda rota pede `Authorization: Bearer <token>`. As ações do core estão em [acoes.md](acoes.md); as de
 um módulo aparecem sozinhas quando ele liga.
 
-O token vale 12 h (`api.token_minutos`) e **morre quando o servidor reinicia**. Recebeu 401: entre de novo e repita. Os clientes
+O token vale 12 h (`api.login.validade`) e **morre quando o servidor reinicia**. Recebeu 401: entre de novo e repita. Os clientes
 de exemplo já fazem isso.
 
 ## Consultas comuns
@@ -72,7 +72,7 @@ Use `erro` no código e `mensagem` para gente. Os códigos HTTP:
 | 400 | Pedido errado; `parametro` diz qual | Corrigir |
 | 401 | Sem token, token vencido ou senha errada | Entrar de novo |
 | 403 | O usuário não tem essa permissão, ou o IP não está na lista | |
-| 404 | Ação ou item que não existe | |
+| 404 | Ação ou item que não existe, ou ação desligada no `config.json` (`acao_desligada`) | |
 | 405 | GET em ação que muda o jogo | Usar POST |
 | 409 | Agora não dá: jogador offline, já teleportando, `id` já usado | Tentar depois, conforme o `erro` |
 | 422 | O jogo recusou (inventário cheio, por exemplo) | |
@@ -98,7 +98,7 @@ Uma recusa (jogador offline, inventário cheio, jogo ocupado) não gasta o `id`:
 ## Eventos
 
 `GET /v1/eventos?desde=0` devolve `{"partida","ate","perdeu","eventos":[{"n","quando","nome","dados"}]}`. Na chamada seguinte mande
-`desde=<ate>`. Com `espera_s` (até 30) a resposta só vem quando houver algo novo: não precisa ficar perguntando.
+`desde=<ate>`. Com `espera_s` (até 30; mude em `api.eventos.espera_max`) a resposta só vem quando houver algo novo: não precisa ficar perguntando.
 
 `partida` muda quando o servidor reinicia; aí recomece de `desde=0`. `perdeu: true` quer dizer que você demorou e alguns já saíram
 da memória (`eventos.guardar`).
@@ -111,6 +111,7 @@ da memória (`eventos.guardar`).
 - A senha fica guardada como resumo (PBKDF2-SHA256). Senha errada várias vezes bloqueia aquele usuário naquele IP.
 - Cada pedido fica no log com o usuário, a ação e o resultado; campos como `senha` e `token` saem como `***`.
 - `api.ips` aceita só os endereços da lista.
+- Não usa a rota de eventos? Desligue com `api.eventos.ativo`.
 
 ## Clientes
 

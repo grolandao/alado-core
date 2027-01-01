@@ -1,0 +1,31 @@
+// Só para o servidor de teste (testes/desligado.py): tudo o que dá para desligar, desligado, menos a API
+{
+  "log": { "registros": false, "ue4ss": false, "repetidas": "5s" },
+  "jogadores": { "ativo": false },
+  "guildas": { "ativo": false },
+  "pals": { "ativo": false },
+  "progresso": { "ativo": false },
+  "itens": { "ativo": false },
+  "tabelas": { "itens": "", "pals": "", "passivas": "" },
+  "mensagem": { "ativo": false },
+  "teleporte": { "ativo": false },
+  "horario": { "ativo": false },
+  "taxas": { "ativo": false },
+  "lua": { "ligado": false, "biblioteca": false },
+  "eventos": { "desligados": ["chat.*", "jogador.*"] },
+  "acoes": {
+    "ola.*": { "ativa": false },
+    "item.dar": { "ativa": true }, // a parte desligada ganha
+    "log.ler": { "limites": { "quantos": { "max": 5, "padrao": 2 } } },
+    "log.escrever": { "intervalo": "2s", "limites": { "nivel": { "valores": ["info"] } } }
+  },
+  "api": {
+    "ligada": true,
+    "eventos": { "ativo": false },
+    "login": { "validade": "1min" },
+    "usuarios": [
+      { "usuario": "tudo", "senha": "senha-de-teste-1", "permissoes": ["*"] },
+      { "usuario": "pouco", "senha": "senha-de-teste-1", "permissoes": ["log.ler"] }
+    ]
+  }
+}

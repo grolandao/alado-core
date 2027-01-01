@@ -29,7 +29,7 @@ namespace alado
       public:
         struct Limites
         {
-            int token_s = 43200, tentativas = 5, bloqueio_s = 60, por_minuto = 240;
+            int token_s = 43200, tentativas = 5, bloqueio_s = 60, por_minuto = 240, sessoes = 1000;
         };
 
         // A lista "api.usuarios" do config.json. Devolve os avisos.

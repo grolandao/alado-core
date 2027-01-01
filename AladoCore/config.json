@@ -8,8 +8,14 @@
     // nível próprio de um módulo, por exemplo {"xp": "detalhe"}
     "modulos": {},
 
-    // gravar também em logs/, um arquivo por módulo e por dia (o UE4SS.log recebe sempre)
+    // escrever também no UE4SS.log; false = só os erros e avisos vão para lá
+    "ue4ss": true,
+
+    // gravar em logs/, um arquivo por módulo e por dia; false desliga também os registros
     "arquivo": true,
+
+    // gravar os registros em logs/registros/; false desliga também as ações registro.*
+    "registros": true,
 
     // onde gravar: dentro da pasta do AladoCore, ou um caminho que começa com /
     "pasta": "logs",
@@ -17,17 +23,20 @@
     // formato das linhas em logs/ (texto, json)
     "formato": "texto",
 
-    // apagar os arquivos de log mais velhos que isto (1 a 3650)
-    "dias": 14,
+    // apagar os arquivos de log e de registro mais velhos que isto; conta dias inteiros ("1d" a "3650d")
+    "guardar": "14d",
 
     // tamanho máximo de cada arquivo por dia (1 a 10000)
     "max_mb": 50,
 
-    // juntar a mesma linha repetida dentro deste tempo (0 = não juntar) (0 a 3600)
-    "repetidas_s": 10,
+    // juntar a mesma linha repetida dentro deste tempo; "0s" = não juntar ("0s" a "1h")
+    "repetidas": "10s",
 
     // quantas linhas ficam na memória para a ação log.ler (0 a 10000)
     "memoria": 500,
+
+    // quanto do fim do arquivo do dia a ação registro.ler olha (16 a 65536)
+    "ler_max_kb": 1024,
 
     // campos que aparecem como *** no log e nos registros
     "esconder": ["senha","token","password","secret"],
@@ -40,16 +49,40 @@
   },
 
   "jogadores": {
-    // de quanto em quanto tempo ver quem entrou, carregou e saiu (250 a 60000)
-    "intervalo_ms": 1000
+    // ações de jogador: listar, ver, buscar, desmontar e renomear. Quase todo módulo usa jogador.ver
+    "ativo": true,
+
+    // de quanto em quanto tempo ver quem entrou, carregou e saiu ("1s" a "1min"). Menos de 1 segundo: "intervalo_ms": 250, em milissegundos
+    "intervalo": "1s"
+  },
+
+  "guildas": {
+    // ações guilda.*
+    "ativo": true
+  },
+
+  "pals": {
+    // ações de Pals: pal.buscar, jogador.time, jogador.caixa e jogador.recolher_pal
+    "ativo": true
+  },
+
+  "progresso": {
+    // ações de XP, nível e atributos
+    "ativo": true
   },
 
   "lua": {
-    // deixar mods Lua chamarem as ações
+    // deixar mods Lua chamarem as ações e lerem os eventos
     "ligado": true,
 
+    // pôr a biblioteca em Mods/shared/alado/ quando o servidor liga; false = você cuida dela
+    "biblioteca": true,
+
     // ações que o Lua pode chamar
-    "permissoes": ["*"]
+    "permissoes": ["*"],
+
+    // eventos que o Lua pode ler, por exemplo ["jogador.*"]
+    "eventos": ["*"]
   },
 
   "eventos": {
@@ -69,14 +102,34 @@
   },
 
   "itens": {
-    // recusar item que não está em tabelas/itens.json, mesmo se o jogo conhecer
+    // ações item.* e jogador.inventario
+    "ativo": true,
+
+    // recusar item que não está na tabela de itens, mesmo se o jogo conhecer
     "somente_da_tabela": false,
 
     // ids de item que nenhuma ação pode dar
     "bloqueados": []
   },
 
+  "tabelas": {
+    // nomes dos itens: um arquivo da pasta do AladoCore, ou um caminho que começa com /; "" = sem nomes e sem item.buscar
+    "itens": "tabelas/itens.json",
+
+    // nomes dos Pals; "" = sem nomes e sem pal.buscar
+    "pals": "tabelas/pals.json",
+
+    // nomes das passivas; "" = só os ids
+    "passivas": "tabelas/passivas.json",
+
+    // idioma de "nome" nos itens e nos Pals; "nome_en" vem sempre (pt, en)
+    "idioma": "pt"
+  },
+
   "mensagem": {
+    // ações mensagem.*; false deixa os módulos sem falar com os jogadores
+    "ativo": true,
+
     // tamanho de cada pedaço do aviso privado (o jogo corta texto longo) (20 a 200)
     "max_caracteres": 80,
 
@@ -86,19 +139,33 @@
     // destaque do aviso privado: 1 normal, 2 importante (1 a 2)
     "prioridade": 2,
 
-    // quanto esperar o jogador terminar de carregar para entregar o aviso (0 a 600)
-    "espera_s": 120
+    // quanto esperar o jogador terminar de carregar para entregar o aviso; "0s" = não esperar ("0s" a "10min")
+    "espera": "2min"
   },
 
   "teleporte": {
-    // quanto esperar o jogador descer da montaria antes de teleportar (500 a 10000)
-    "espera_desmontar_ms": 3000,
+    // ações jogador.teleportar e jogador.ponto_seguro
+    "ativo": true,
 
-    // depois de um teleporte, quanto esperar para aceitar outro do mesmo jogador; dois encavalados prendem o jogador na tela de carregamento (3000 a 60000)
-    "intervalo_ms": 10000
+    // teleporte de quem está montado: fazer descer antes, ou recusar (desmontar, recusar)
+    "montado": "desmontar",
+
+    // quanto esperar o jogador descer da montaria antes de teleportar ("1s" a "10s"). Menos de 1 segundo: "espera_desmontar_ms": 500, em milissegundos
+    "espera_desmontar": "3s",
+
+    // depois de um teleporte, quanto esperar para aceitar outro do mesmo jogador; dois encavalados prendem o jogador na tela de carregamento ("3s" a "1min")
+    "intervalo": "10s"
+  },
+
+  "horario": {
+    // ações mundo.horario e mundo.mudar_horario
+    "ativo": true
   },
 
   "taxas": {
+    // ações mundo.taxas e mundo.mudar_taxa
+    "ativo": true,
+
     // dois pedidos na mesma taxa: multiplicar um pelo outro, ou valer só o maior aumento (multiplicar, maior)
     "juntar": "multiplicar",
 
@@ -131,8 +198,11 @@
     // quantos pedidos o jogo executa por quadro (1 a 1000)
     "por_quadro": 20,
 
-    // quanto o cliente espera a resposta (500 a 60000)
-    "espera_ms": 5000,
+    // quanto o cliente espera a resposta ("1s" a "1min"). Menos de 1 segundo: "espera_ms": 500, em milissegundos
+    "espera": "5s",
+
+    // fechar a conexão que fica este tempo sem mandar nem receber nada ("1s" a "1min")
+    "conexao_parada": "5s",
 
     // tamanho máximo do pedido (1 a 4096)
     "corpo_max_kb": 64,
@@ -140,20 +210,31 @@
     // pedidos por minuto de cada usuário (1 a 100000)
     "limite_por_minuto": 240,
 
-    // validade do token do login (1 a 525600)
-    "token_minutos": 720,
+    "eventos": {
+      // a rota GET /v1/eventos
+      "ativo": true,
+
+      // o máximo do espera_s que o cliente pede nessa rota ("0s" a "1min")
+      "espera_max": "30s"
+    },
 
     "login": {
+      // validade do token do login ("1min" a "365d")
+      "validade": "12h",
+
+      // quantos tokens valem ao mesmo tempo; passou disso, sai o que está mais perto de vencer (1 a 100000)
+      "sessoes": 1000,
+
       // senhas erradas seguidas antes de bloquear (1 a 100)
       "tentativas": 5,
 
-      // tempo do bloqueio (5 a 86400)
-      "bloqueio_s": 60
+      // tempo do bloqueio ("5s" a "1d")
+      "bloqueio": "1min"
     },
 
     "pedidos": {
-      // por quantos dias lembrar os ids já executados (1 a 3650)
-      "guardar_dias": 30
+      // por quanto tempo lembrar os ids já executados; conta dias inteiros ("1d" a "3650d")
+      "guardar": "30d"
     },
 
     // quem entra na API, com que senha e o que pode pedir
@@ -166,12 +247,13 @@
     ]
   },
 
-  // ajuste de qualquer ação, do core ou de um módulo
+  // ajuste de qualquer ação, do core ou de um módulo, ou de um grupo ("item.*")
   // a lista está em docs/acoes.md, e em GET /v1/acoes com os módulos que você ligou
   "acoes": {
-    // "mensagem.anunciar": { "intervalo_ms": 5000 },                     tempo mínimo entre duas chamadas
-    // "item.dar": { "limites": { "quantidade": { "max": 100 } } },       aperta ou afrouxa um parâmetro
+    // "mensagem.anunciar": { "intervalo": "5s" },                        tempo mínimo entre duas chamadas de quem pede
+    // "item.dar": { "limites": { "quantidade": { "max": 100 } } },       aperta ou afrouxa um parâmetro; também "min", "padrao" e "valores"
     // "jogador.renomear": { "api": false },                              existe só para os módulos e o Lua
-    // "item.cobrar": { "ativa": false }                                  não existe para ninguém
+    // "item.cobrar": { "ativa": false },                                 desligada para todos: quem pede recebe o erro acao_desligada
+    // "log.*": { "api": false }                                          o grupo inteiro; o nome exato ganha do grupo
   }
 }

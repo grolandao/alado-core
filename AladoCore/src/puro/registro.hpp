@@ -28,6 +28,8 @@ namespace alado
             int dias = 14;          // apaga os arquivos mais velhos que isto
             int max_mb = 50;        // por arquivo e por dia
             int repetidas_s = 10;   // junta a mesma linha repetida neste tempo (0 = não junta)
+            bool registros = true;  // false = não grava os registros
+            int ler_max_kb = 1024;  // quanto do fim do arquivo ler() olha
             int memoria = 500;      // linhas guardadas para log.ler
             std::vector<std::string> esconder; // chaves cujo valor vira "***"
         };

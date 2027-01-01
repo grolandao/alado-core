@@ -21,7 +21,7 @@ namespace alado::pals
             int32_t especie, nivel, estrelas, sexo, apelido, raro, golpes, vida, vida_max, t_vida, t_ataque, t_defesa, passivas, fome, fome_max, sanidade, amizade;
             RC::Unreal::UEnum* golpe;
         } p{};
-        bool g_pronto = false;
+        bool g_pronto = false, g_ingles = false;
         std::map<std::string, std::pair<std::string, std::string>> g_nomes; // minúsculas -> pt, en
         std::map<std::string, std::string> g_ids;                          // minúsculas -> id da tabela
         std::map<std::string, std::string> g_passivas;
@@ -50,23 +50,26 @@ namespace alado::pals
     bool pronto() { return g_pronto; }
     std::string id_do_punho(UObject* punho) { return vivo(punho) ? texto(campo<Guid>(punho, p.punho_id)) : std::string(); }
 
-    std::vector<std::string> iniciar(const std::string& pasta)
+    std::vector<std::string> iniciar(const std::string& nomes, const std::string& passivas, bool ingles)
     {
         std::vector<std::string> falta;
         Json j;
         std::string motivo;
-        if (ler_json(pasta + "/tabelas/pals.json", j, motivo) && j.is_object())
+        g_ingles = ingles;
+        if (nomes.empty()) {} // desligada em config.json
+        else if (ler_json(nomes, j, motivo) && j.is_object())
         {
             for (const auto& [id, v] : j.items())
                 if (v.is_array() && v.size() == 2 && v[0].is_string() && v[1].is_string()) g_nomes[minusculas(id)] = {v[0], v[1]}, g_ids[minusculas(id)] = id;
         }
-        else falta.push_back("pals.json: " + motivo + ". Os Pals aparecem só com o id");
-        if (ler_json(pasta + "/tabelas/passivas.json", j, motivo) && j.is_object())
+        else falta.push_back(nomes + ": " + motivo + ". Os Pals aparecem só com o id");
+        if (passivas.empty()) {}
+        else if (ler_json(passivas, j, motivo) && j.is_object())
         {
             for (const auto& [id, v] : j.items())
                 if (v.is_string()) g_passivas[id] = v;
         }
-        else falta.push_back("passivas.json: " + motivo);
+        else falta.push_back(passivas + ": " + motivo);
 
         const size_t antes = falta.size();
         const auto fn = [&](const char16_t* c) {
@@ -132,7 +135,7 @@ namespace alado::pals
         std::string especie = de_nome(*id);
         const auto n = g_nomes.find(minusculas(especie));
         Json r{{"especie", especie}, {"nome", nullptr}, {"nome_en", nullptr}};
-        if (n != g_nomes.end()) r["nome"] = n->second.first.empty() ? n->second.second : n->second.first, r["nome_en"] = n->second.second;
+        if (n != g_nomes.end()) r["nome"] = n->second.first.empty() || g_ingles ? n->second.second : n->second.first, r["nome_en"] = n->second.second;
         const std::string apelido = texto(campo<Lista>(s, p.apelido), 256);
         r["apelido"] = apelido.empty() ? Json() : Json(apelido);
         r["nivel"] = ler<uint8_t>(s, p.nivel, 0);
@@ -206,7 +209,7 @@ namespace alado::pals
         Json r = Json::array();
         for (const auto& [chave, n] : g_nomes)
             if (r.size() < quantos && (chave.find(b) != std::string::npos || minusculas(n.first).find(b) != std::string::npos || minusculas(n.second).find(b) != std::string::npos))
-                r.push_back({{"especie", g_ids[chave]}, {"nome", n.first.empty() ? n.second : n.first}, {"nome_en", n.second}});
+                r.push_back({{"especie", g_ids[chave]}, {"nome", n.first.empty() || g_ingles ? n.second : n.first}, {"nome_en", n.second}});
         return r;
     }
 }

@@ -4,7 +4,7 @@
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --env CONFERIR="${1:-}" --volume "$RAIZ:/repo" gcc:14 bash -euc '
-  g++ -std=c++20 -O0 -I/repo/AladoCore/src -I/repo/AladoCore/terceiros /repo/testes/gerar.cpp /repo/AladoCore/src/puro/{opcoes,base}.cpp -o /tmp/gerar
+  g++ -std=c++20 -O0 -I/repo/AladoCore/src -I/repo/AladoCore/include -I/repo/AladoCore/terceiros /repo/testes/gerar.cpp /repo/AladoCore/src/puro/{opcoes,base}.cpp -o /tmp/gerar
   /tmp/gerar config > /tmp/config.json; /tmp/gerar tabela > /tmp/tabela
   D=/repo/docs/configuracao.md
   sed "/<!-- tabela -->/q" $D > /tmp/doc; echo >> /tmp/doc; cat /tmp/tabela >> /tmp/doc; echo >> /tmp/doc; sed -n "/<!-- fim da tabela -->/,\$p" $D >> /tmp/doc

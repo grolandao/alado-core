@@ -20,6 +20,7 @@ namespace alado
         void ouvir(const std::string& dono, const std::string& padrao, Ouvinte f);
         void remover_do_dono(const std::string& dono);
         bool emitir(const std::string& nome, Json dados, int64_t quando); // false = desligado
+        bool ligado(const std::string& nome) const; // false: nem vale a pena criar o gancho dele
 
         // Os eventos depois de `desde` que as permissões alcançam ("evento.chat.mensagem"). Se não há nenhum, espera até espera_ms.
         Json ler(uint64_t desde, size_t maximo, const std::vector<std::string>& permissoes, int espera_ms);

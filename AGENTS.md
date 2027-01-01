@@ -11,6 +11,7 @@ runs_on: {alado_ue4ss: 1.0.0, palworld: 1.1.1}
 installed_at: Pal/Binaries/Linux/ue4ss/Mods/AladoCore/   # loaded by UE4SS through its enabled.txt
 modules_at: Pal/Binaries/Linux/ue4ss/Mods/<Module>/modulo.so   # NOT in mods.txt; listed in AladoCore/modulos.json
 config: [modulos.json (module registry), config.json (every core option)]   # read once, at server start; JSON with comments
+durations: '"30s", "10min", "24h", "1d 12h" (s, min, h, d); sub-second only through the old *_ms key with a number'   # alado/tempo.hpp
 module_contract: AladoCore/include/alado/alado.h (C ABI, ALADO_CONTRATO=1); alado.hpp (C++ wrapper)
 threading: everything runs on the game thread; HTTP threads only parse, authenticate and wait on a queue
 log_tag: "[alado]"
@@ -26,17 +27,23 @@ log_tag: "[alado]"
 4. A missing game function must disable only the action that needs it, with a warning, never the core.
 5. Never `dlclose` a module. Never delete the `Core` singleton: hooks may still be running at exit.
 6. Every option lives in `AladoCore/src/puro/opcoes.cpp`. After changing it run `scripts/gerar-config.sh`; do not hand-edit
-   `AladoCore/config.json` or the table in `docs/configuracao.md`.
+   `AladoCore/config.json` or the tables in `docs/configuracao.md`. Renaming an option: keep the old name in `Opcao::antiga`; the 1.0.0
+   file and its environment variables must keep working (`testes/config-1.0.0.json`).
 7. The API stays off and bound to 127.0.0.1 by default.
 8. Do not test on a live server, and do not start/stop/install into a server the user did not point to.
 9. Never print or commit passwords, tokens, IPs or player uids. No AI attribution in commits, PRs or docs. Commit/push only when asked.
-10. "Loads" is not "works": actions on players need a connected player. Say what was not tested.
+10. Every part of the core has an on/off option (`partes()` in `puro/acoes.cpp`). A new action goes into a part. A disabled action answers
+    404 `acao_desligada`, never disappears silently, and must not break the module that calls it.
+11. Hooks on the same hit: block in `ALADO_PERMISSAO`; change the value in `ALADO_VALOR` with order < 1000; read-only in `ALADO_VALOR` with
+    order >= 1000 or in `ALADO_DEPOIS`. A module is done only after passing together with the other modules (`docs/criar-modulo.md`).
+12. "Loads" is not "works": actions on players need a connected player. Say what was not tested.
 
 ## 2. MAP
 
 | Path | Contents |
 |---|---|
 | `AladoCore/src/puro/` | no Unreal: config, users, actions, events, idempotent requests, module list, log, text. Unit-tested |
+| `AladoCore/include/alado/tempo.hpp` | durations as written in the JSON files; used by the core and offered to modules (optional header) |
 | `AladoCore/src/jogo/ue.hpp` | Unreal reads and `Chamar` (build UFunction params by offset, ProcessEvent) |
 | `AladoCore/src/jogo/{jogadores,pals,acoes_jogo,mundo,progresso,ganchos}.cpp` | players/guilds, Pals, built-in actions, live world rates and time, XP/level/status points, hook dispatcher |
 | `AladoCore/src/carregador.cpp` | implements `AladoApi`, loads modules, timers |
@@ -55,6 +62,7 @@ log_tag: "[alado]"
 | Factory config in sync | `scripts/gerar-config.sh --conferir` |
 | Build a module | `scripts/compilar-modulo.sh <folder>` → `<parent>/saida/<name>/` |
 | Test against a running test server | install with `testes/config.json`, then `python3 testes/api.py http://127.0.0.1:8213 AladoCore/tabelas/itens.json` |
+| Test with every part off | install with `testes/config-desligado.json`, then `python3 testes/desligado.py http://127.0.0.1:8213` |
 | Add an action | `acao(...)` in `acoes_jogo.cpp`, then refresh `docs/acoes.md` with `scripts/gerar-acoes.py` |
 | Write a module | `docs/criar-modulo.md`, `exemplos/AladoOla`, `exemplos/AladoTeste` (chat commands) |
 

@@ -1,4 +1,4 @@
-alado-core 1.0.0, para o servidor dedicado de Palworld 1.1.1 no Linux.
+alado-core 1.1.0, para o servidor dedicado de Palworld 1.1.1 no Linux.
 Precisa do alado-ue4ss: https://github.com/grolandao/alado-ue4ss
 
 INSTALAR
@@ -10,9 +10,10 @@ Não precisa mexer no mods.txt: o enabled.txt desta pasta já liga o mod. Para d
 
 CONFIGURAR (não é obrigatório)
   modulos.json   quais módulos ligar
-  config.json    todo o resto; a API HTTP vem desligada
+  config.json    todo o resto: cada parte liga e desliga; a API HTTP vem desligada
 
 ATUALIZAR
   Copie a pasta nova por cima, menos o modulos.json e o config.json, que são seus.
+  O config.json da 1.0.0 continua valendo. O log mostra como se escreve cada opção que mudou de nome.
 
 Documentação, exemplos e código: https://github.com/grolandao/alado-core

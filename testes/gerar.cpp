@@ -15,19 +15,21 @@ static const char* USUARIOS = R"(    // Escreva a senha em texto (10 a 256 carac
     ])";
 static const char* ACOES = R"(  // a lista está em docs/acoes.md, e em GET /v1/acoes com os módulos que você ligou
   "acoes": {
-    // "mensagem.anunciar": { "intervalo_ms": 5000 },                     tempo mínimo entre duas chamadas
-    // "item.dar": { "limites": { "quantidade": { "max": 100 } } },       aperta ou afrouxa um parâmetro
+    // "mensagem.anunciar": { "intervalo": "5s" },                        tempo mínimo entre duas chamadas de quem pede
+    // "item.dar": { "limites": { "quantidade": { "max": 100 } } },       aperta ou afrouxa um parâmetro; também "min", "padrao" e "valores"
     // "jogador.renomear": { "api": false },                              existe só para os módulos e o Lua
-    // "item.cobrar": { "ativa": false }                                  não existe para ninguém
+    // "item.cobrar": { "ativa": false },                                 desligada para todos: quem pede recebe o erro acao_desligada
+    // "log.*": { "api": false }                                          o grupo inteiro; o nome exato ganha do grupo
   })";
 
-static std::string limites(const Opcao& o)
+// Menos de um segundo não cabe no formato do tempo: fica o nome antigo, em milissegundos
+static std::string mais_fino(const Opcao& o)
 {
-    std::string r;
-    for (const auto& v : o.valores) r += (r.empty() ? "" : ", ") + v;
-    char t[64];
-    if (o.min != o.max) std::snprintf(t, sizeof(t), "%.0f a %.0f", o.min, o.max), r = t;
-    return r;
+    if (!o.tempo || !o.antiga || o.min >= 1000 || o.min <= 0) return "";
+    const std::string a = o.antiga;
+    char t[160];
+    std::snprintf(t, sizeof(t), ". Menos de 1 segundo: \"%s\": %.0f, em milissegundos", a.substr(a.rfind('.') + 1).c_str(), o.min);
+    return t;
 }
 
 // Escreve as opções que começam com `prefixo`, na ordem da lista. Grupo = o pedaço até o próximo ponto
@@ -53,7 +55,7 @@ static void escrever(const std::string& prefixo, int fundo)
             continue;
         }
         const std::string l = limites(o);
-        std::printf("%s// %s%s\n", e.c_str(), o.descricao, l.empty() ? "" : (" (" + l + ")").c_str());
+        std::printf("%s// %s%s\n", e.c_str(), o.descricao, ((l.empty() ? "" : " (" + l + ")") + mais_fino(o)).c_str());
         if (c == "api.usuarios") std::printf("%s", USUARIOS);
         else if (c == "acoes") std::printf("%s", ACOES);
         else std::printf("%s\"%s\": %s", e.c_str(), nome.c_str(), o.padrao.dump().c_str());
@@ -66,7 +68,10 @@ int main(int n, char** a)
     {
         std::printf("| Opção | Padrão | Aceita | O que faz | Variável de ambiente |\n|---|---|---|---|---|\n");
         for (const auto& o : opcoes())
-            std::printf("| `%s` | `%s` | %s | %s | `%s` |\n", o.chave, o.padrao.dump().c_str(), limites(o).c_str(), o.descricao, variavel_de_ambiente(o).c_str());
+            std::printf("| `%s` | `%s` | %s | %s | `%s` |\n", o.chave, o.padrao.dump().c_str(), limites(o).c_str(), (o.descricao + mais_fino(o)).c_str(), variavel_de_ambiente(o).c_str());
+        std::printf("\nOs nomes da 1.0.0 continuam valendo, com o número de antes, no arquivo e na variável de ambiente:\n\n| Na 1.0.0 | Agora |\n|---|---|\n");
+        for (const auto& o : opcoes())
+            if (o.antiga) std::printf("| `%s`, `%s` | `%s` |\n", o.antiga, variavel_de_ambiente(std::string(o.antiga)).c_str(), o.chave);
         return 0;
     }
     std::printf("// config.json: tudo o que dá para ajustar no AladoCore. Aceita comentários. Lido quando o servidor liga.\n"

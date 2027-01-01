@@ -151,7 +151,7 @@ namespace alado
     {
         if (!nome_certo(tipo)) return false;
         std::lock_guard t(m_);
-        if (o_.pasta.empty()) return true;
+        if (o_.pasta.empty() || !o_.registros) return true;
         const std::string dia = dia_de(agora);
         const Json j{{"quando", agora}, {"hora", dia + " " + hora_de(agora).substr(0, 8)}, {"modulo", modulo}, {"dados", esconder(std::move(dados))}};
         enfileirar(o_.pasta + "/registros/" + tipo + "-" + dia + ".jsonl", texto_json(j));
@@ -241,7 +241,7 @@ namespace alado
         if (!nome_certo(tipo) || (!dia.empty() && !dia_certo(dia)) || o_.pasta.empty()) return r;
         std::ifstream f(o_.pasta + "/registros/" + tipo + "-" + (dia.empty() ? dia_de(agora) : dia) + ".jsonl", std::ios::binary | std::ios::ate);
         if (!f) return r;
-        constexpr std::streamoff fim_max = 1024 * 1024;
+        const std::streamoff fim_max = std::streamoff{o_.ler_max_kb} * 1024;
         const std::streamoff tem = f.tellg(), de = std::max<std::streamoff>(0, tem - fim_max);
         f.seekg(de);
         std::string l;

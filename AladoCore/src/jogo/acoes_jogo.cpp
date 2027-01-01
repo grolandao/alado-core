@@ -29,6 +29,7 @@ namespace alado::acoes_jogo
         std::vector<Item> g_itens;
         std::unordered_map<std::string, size_t> g_por_id; // id em minúsculas: o jogo não diferencia
         std::unordered_set<std::string> g_bloqueados;
+        bool g_ingles = false; // tabelas.idioma
         UObject* g_util = nullptr;
 
         // Pergunta ao jogo: ele conhece este item? qual o tamanho da pilha?
@@ -68,7 +69,7 @@ namespace alado::acoes_jogo
             return true;
         }
 
-        Json item_json(const Item& i) { return {{"id", i.id}, {"nome", i.pt.empty() ? i.en : i.pt}, {"nome_en", i.en}}; }
+        Json item_json(const Item& i) { return {{"id", i.id}, {"nome", i.pt.empty() || g_ingles ? i.en : i.pt}, {"nome_en", i.en}}; }
 
         // --- Jogador ------------------------------------------------------------------------------------
 
@@ -106,7 +107,7 @@ namespace alado::acoes_jogo
         {
             const auto agora = Relogio::now();
             std::erase_if(g_em_viagem, [&](const auto& v) { return v.second <= agora; });
-            g_em_viagem[uid] = agora + std::chrono::milliseconds(g->config.inteiro("teleporte.intervalo_ms") + a_mais_ms);
+            g_em_viagem[uid] = agora + std::chrono::milliseconds(g->config.ms("teleporte.intervalo") + a_mais_ms);
         }
         bool jogo_teleportando(const Jogador& j)
         {
@@ -371,7 +372,7 @@ namespace alado::acoes_jogo
                 mandar(j, partes, janela);
                 return Resposta::certo({{"enviado", true}});
             }
-            const int s = g->config.inteiro("mensagem.espera_s");
+            const int s = g->config.segundos("mensagem.espera");
             if (!s || g_espera.size() >= 1000) return Resposta::falha(409, "jogador_carregando", "o jogador ainda está carregando o mundo");
             g_espera.push_back({j.uid, partes, janela, s});
             return Resposta::certo({{"enviado", false}, {"espera_carregar", true}}, 202);
@@ -451,7 +452,12 @@ namespace alado::acoes_jogo
             "quantos":{"tipo":"inteiro","min":1,"max":200,"padrao":20}}})", buscar_jogador);
 
         // --- Pals ---
-        const auto faltou = pals::iniciar(pasta_mod);
+        g_ingles = g->config.texto("tabelas.idioma") == "en";
+        const auto tabela_em = [&](const char* opcao) { // "" = desligada
+            const std::string c = g->config.texto(opcao);
+            return c.empty() || c[0] == '/' ? c : pasta_mod + "/" + c;
+        };
+        const auto faltou = pals::iniciar(tabela_em("tabelas.pals"), tabela_em("tabelas.passivas"), g_ingles);
         avisos.insert(avisos.end(), faltou.begin(), faltou.end());
         comecar("pal");
         acao("pal.buscar", R"({"descricao":"procura espécies de Pal pelo nome ou pelo id","leitura":true,"parametros":{"texto":{"tipo":"texto","min":2,"max":60,"obrigatorio":true},
@@ -514,7 +520,8 @@ namespace alado::acoes_jogo
             if (auto r = ja_viajando(j)) return *r;
             if (j.montado)
             {
-                const int espera = g->config.inteiro("teleporte.espera_desmontar_ms");
+                if (g->config.texto("teleporte.montado") == "recusar") return Resposta::falha(409, "jogador_montado", "o jogador precisa descer da montaria");
+                const int espera = static_cast<int>(g->config.ms("teleporte.espera_desmontar"));
                 em_viagem(j.uid, espera);
                 descer(j);
                 ir_depois(j.uid, x, y, z, giro, espera);
@@ -596,7 +603,12 @@ namespace alado::acoes_jogo
         // --- item ---
         Json tabela;
         std::string motivo;
-        if (ler_json(pasta_mod + "/tabelas/itens.json", tabela, motivo) && tabela.is_object())
+        const std::string itens = tabela_em("tabelas.itens");
+        if (itens.empty())
+        {
+            if (g->config.ligado("itens.somente_da_tabela")) avisos.push_back("config.json: itens.somente_da_tabela sem a tabela de itens (tabelas.itens): nenhum item vai ser aceito");
+        }
+        else if (ler_json(itens, tabela, motivo) && tabela.is_object())
         {
             for (const auto& [id, v] : tabela.items())
                 if (v.is_array() && v.size() == 2 && v[0].is_string() && v[1].is_string())
@@ -605,7 +617,7 @@ namespace alado::acoes_jogo
                     g_itens.push_back({id, v[0], v[1]});
                 }
         }
-        else avisos.push_back("itens.json: " + motivo + ". Os itens funcionam pelo id, mas sem nome");
+        else avisos.push_back(itens + ": " + motivo + ". Os itens funcionam pelo id, mas sem nome");
         for (const auto& b : g->config.lista("itens.bloqueados")) g_bloqueados.insert(minusculas(b));
 
         comecar("item");

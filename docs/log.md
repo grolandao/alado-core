@@ -16,7 +16,7 @@ cada mod Lua tem o seu.
 - põe hora, nível e módulo;
 - grava em outra thread: disco lento não trava o jogo;
 - junta a mesma linha repetida (`(mais 39 vezes)`), para um erro em laço não encher o disco;
-- limita o tamanho por dia (`log.max_mb`) e apaga os arquivos mais velhos que `log.dias`;
+- limita o tamanho por dia (`log.max_mb`) e apaga os arquivos mais velhos que `log.guardar`;
 - troca por `***` o valor de campos como `senha` e `token` nos registros e nos pedidos da API (`log.esconder`). No **texto** das
   linhas isso não acontece: não escreva senha em linha;
 - guarda as últimas linhas na memória, para ler pela API sem entrar na máquina.
@@ -47,7 +47,7 @@ GET /v1/acoes/log.ler?modulo=xp&nivel=aviso&quantos=50
 GET /v1/acoes/registro.ler?tipo=compra&dia=2026-12-30&quantos=100
 ```
 
-`registro.ler` olha só o último 1 MB do arquivo do dia.
+`registro.ler` olha só o fim do arquivo do dia, 1 MB de fábrica (`log.ler_max_kb`).
 
 ## Ver mais, ou menos
 
@@ -57,3 +57,14 @@ GET /v1/acoes/registro.ler?tipo=compra&dia=2026-12-30&quantos=100
 
 Aqui o servidor inteiro mostra só avisos e erros, menos o módulo `xp`, que mostra tudo. `log.eventos` grava os eventos escolhidos como
 registros: `logs/registros/chat_mensagem-<dia>.jsonl`.
+
+## Desligar
+
+| Quero | No `config.json` |
+|---|---|
+| Só erros e avisos no `UE4SS.log`, que o UE4SS não apaga sozinho | `"log": { "ue4ss": false }` |
+| Sem os registros, com o log normal | `"log": { "registros": false }` |
+| Nenhum arquivo em `logs/` | `"log": { "arquivo": false }` |
+| Não anotar os pedidos da API | `"log": { "acoes": false }` |
+
+Sem os registros, `registro.gravar` e `registro.ler` respondem `acao_desligada`, e o `registrar()` dos módulos em C++ não grava nem dá erro.

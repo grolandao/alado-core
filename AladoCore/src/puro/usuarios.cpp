@@ -14,7 +14,7 @@ namespace alado
 {
     namespace
     {
-        constexpr size_t SENHA_MIN = 10, SENHA_MAX = 256, SESSOES_MAX = 1000;
+        constexpr size_t SENHA_MIN = 10, SENHA_MAX = 256;
     }
 
     bool Usuario::pode(const std::string& o_que) const
@@ -141,7 +141,7 @@ namespace alado
         }
         erros_.erase(quem);
         for (auto i = sessoes_.begin(); i != sessoes_.end();) i = i->second.ate <= agora ? sessoes_.erase(i) : std::next(i);
-        if (sessoes_.size() >= SESSOES_MAX) // quem fica sem lugar é a sessão mais perto de vencer
+        if (sessoes_.size() >= static_cast<size_t>(std::max(1, l_.sessoes))) // quem fica sem lugar é a sessão mais perto de vencer
             sessoes_.erase(std::min_element(sessoes_.begin(), sessoes_.end(), [](const auto& a, const auto& b) { return a.second.ate < b.second.ate; }));
         const std::string bytes = sorteio(32), token = hex(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size());
         sessoes_[hex(sha256(token))] = {u.nome, agora + l_.token_s};

@@ -9,7 +9,7 @@
 
 namespace alado::pals
 {
-    std::vector<std::string> iniciar(const std::string& pasta_mod); // o que faltou: tabelas e campos do jogo
+    std::vector<std::string> iniciar(const std::string& nomes, const std::string& passivas, bool ingles); // arquivos das tabelas, "" = sem. Devolve o que faltou: tabelas e campos do jogo
     bool pronto();
     // Vagas do time (5) ou da caixa. false = não deu para ler
     bool time(ue::UObject* estado, Json& vagas);

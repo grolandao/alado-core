@@ -34,7 +34,7 @@ using namespace RC;
 
 namespace
 {
-    constexpr const char* VERSAO = "1.0.0";
+    constexpr const char* VERSAO = "1.1.0";
 
     double agora_ms() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -62,7 +62,7 @@ namespace
         std::map<std::string, Online> online; // por uid
         double gasto_ms = 0, pior_ms = 0; // o que o core custa por quadro
         uint64_t quadros = 0;
-        std::vector<std::string> lua_permissoes;
+        std::vector<std::string> lua_permissoes, lua_eventos;
 
         void log(Nivel n, const std::string& modulo, const std::string& t) { registro.linha(n, modulo, t, carregador::agora_unix_ms()); }
         static void tela(Nivel n, const std::string& t)
@@ -89,9 +89,10 @@ namespace
             if (const std::string m = acoes.criar(nome, "core", def, true, std::move(f)); !m.empty()) log(Nivel::erro, "core", std::string(nome) + ": " + m);
         };
         criar("core.status", R"({"descricao":"versão, módulos, ganchos e números do servidor","leitura":true})", [this](const Json&, const Origem&) {
-            Json r{{"versao", VERSAO}, {"contrato", ALADO_CONTRATO}, {"ligado_ha_s", static_cast<int64_t>((agora_ms() - comeco) / 1000)}, {"jogadores", online.size()},
+            Json r{{"versao", VERSAO}, {"contrato", ALADO_CONTRATO}, {"ligado_ha_s", static_cast<int64_t>((agora_ms() - comeco) / 1000)}, {"jogadores", jogadores::todos().size()},
                    {"acoes", acoes.quantas()}, {"ultimo_evento", eventos.ultimo()}, {"api", api->onde().empty() ? Json() : Json(api->onde())}};
             r["custo_por_quadro_us"] = {{"medio", quadros ? std::round(gasto_ms / static_cast<double>(quadros) * 1000) : 0}, {"pior", std::round(pior_ms * 1000)}};
+            r["acoes_desligadas"] = acoes.desligadas();
             r["modulos"] = carregador::estado();
             r["ganchos"] = ganchos::estado();
             return Resposta::certo(r);
@@ -133,19 +134,20 @@ namespace
 
     void Core::ganchos_do_core()
     {
-        const auto criar = [&](const char* funcao, ganchos::Fazer f) {
-            if (const std::string m = ganchos::criar("core", funcao, ALADO_DEPOIS, 0, std::move(f)); !m.empty()) log(Nivel::aviso, "core", std::string("sem o evento de ") + funcao + ": " + m);
+        const auto criar = [&](const char* evento, const char* funcao, ganchos::Fazer f) {
+            if (!eventos.ligado(evento)) return; // ninguém vai receber: nem desvia a função do jogo
+            if (const std::string m = ganchos::criar("core", funcao, ALADO_DEPOIS, 0, std::move(f)); !m.empty()) log(Nivel::aviso, "core", std::string("sem o evento ") + evento + ": " + m);
         };
         auto* chat = ue::achar<ue::UFunction>(u"/Script/Pal.PalPlayerController:EnterChat_Receive");
         const int32_t texto = ue::posicao(chat, u"Message"), canal = ue::posicao(chat, u"Category");
-        criar("/Script/Pal.PalPlayerController:EnterChat_Receive", [this, texto, canal](AladoChamada* c) {
+        criar("chat.mensagem", "/Script/Pal.PalPlayerController:EnterChat_Receive", [this, texto, canal](AladoChamada* c) {
             jogadores::Jogador j;
             jogadores::ler(jogadores::estado(jogadores::uid_de(static_cast<ue::UObject*>(c->objeto))), j);
             const int n = ue::ler<uint8_t>(c->parametros, canal, 0);
             emitir("chat.mensagem", {{"uid", j.uid}, {"nome", j.nome}, {"canal", n == 1 ? "global" : n == 2 ? "guilda" : n == 3 ? "perto" : "outro"},
                                      {"texto", ue::texto(ue::campo<ue::Lista>(c->parametros, texto))}});
         });
-        criar("/Script/Pal.PalPlayerCharacter:OnDeadPlayer_Server", [this](AladoChamada* c) {
+        criar("jogador.morreu", "/Script/Pal.PalPlayerCharacter:OnDeadPlayer_Server", [this](AladoChamada* c) {
             jogadores::Jogador j;
             const std::string uid = jogadores::uid_de(static_cast<ue::UObject*>(c->objeto));
             if (uid.empty()) return;
@@ -167,12 +169,19 @@ namespace
         Registro::nivel_de(config.texto("log.nivel"), o.nivel);
         o.niveis = config.valor("log.modulos");
         o.json = config.texto("log.formato") == "json";
-        o.dias = config.inteiro("log.dias"), o.max_mb = config.inteiro("log.max_mb");
-        o.repetidas_s = config.inteiro("log.repetidas_s"), o.memoria = config.inteiro("log.memoria");
+        o.dias = config.dias("log.guardar"), o.max_mb = config.inteiro("log.max_mb");
+        o.repetidas_s = config.segundos("log.repetidas"), o.memoria = config.inteiro("log.memoria");
+        o.registros = config.ligado("log.registros"), o.ler_max_kb = config.inteiro("log.ler_max_kb");
         o.esconder = config.lista("log.esconder");
-        const auto avisos_do_log = registro.configurar(std::move(o), &tela);
+        const auto avisos_do_log = registro.configurar(std::move(o), [tudo = config.ligado("log.ue4ss")](Nivel n, const std::string& t) { if (tudo || n <= Nivel::aviso) tela(n, t); });
         log(Nivel::info, "core", std::string("alado-core ") + VERSAO + ", contrato " + std::to_string(ALADO_CONTRATO));
         for (const auto& a : config.avisos()) log(Nivel::aviso, "core", a);
+        if (!config.antigas().empty())
+        {
+            std::string t = "config.json: opções com o nome da 1.0.0, que continuam valendo. Quando quiser, troque: ";
+            for (size_t i = 0; i < config.antigas().size(); ++i) t += (i ? "; " : "") + config.antigas()[i];
+            log(Nivel::info, "core", t);
+        }
         if (!lua_no_lugar) log(Nivel::aviso, "core", "não consegui gravar Mods/shared/alado/alado.lua: copie da pasta lua/ do AladoCore");
         if (!senhas.empty()) log(Nivel::aviso, "core", "config.json: não consegui trocar a senha pelo resumo (" + senhas + "). Ela continua em texto no arquivo");
         for (const auto& a : avisos_do_log) log(Nivel::aviso, "core", a);
@@ -191,8 +200,15 @@ namespace
             });
         ganchos::configurar(config.lista("ganchos.desligados"), config.valor("ganchos.ordem"), do_core);
         lua_permissoes = config.lista("lua.permissoes");
+        for (const auto& p : config.lista("lua.eventos")) lua_eventos.push_back("evento." + p);
 
         for (const auto& a : acoes.ajustes(config.valor("acoes"))) log(Nivel::aviso, "core", a);
+        std::string fora;
+        for (const auto& p : partes())
+            if (!config.ligado(p.opcao)) acoes.desligar(p.acoes, p.opcao), fora += (fora.empty() ? "" : ", ") + std::string(p.opcao);
+        if (!fora.empty()) log(Nivel::info, "core", "partes desligadas no config.json: " + fora);
+        if (config.texto("tabelas.itens").empty()) acoes.desligar({"item.buscar"}, "tabelas.itens");
+        if (config.texto("tabelas.pals").empty()) acoes.desligar({"pal.buscar"}, "tabelas.pals");
 
         for (const auto& f : jogadores::iniciar()) log(Nivel::aviso, "core", "jogadores: o jogo não tem " + f);
         api = std::make_unique<Api>(config, acoes, eventos, registro);
@@ -202,6 +218,7 @@ namespace
         ganchos_do_core();
         carregador::ligar({acoes, eventos, pasta, [this](Nivel nv, const std::string& m, const std::string& t) { log(nv, m, t); },
                            [this](const std::string& tipo, const std::string& m, Json d) { return registro.registrar(tipo, m, std::move(d), carregador::agora_unix_ms()); }});
+        for (const auto& a : acoes.avisos()) log(Nivel::aviso, "core", a);
         for (const auto& a : acoes.ajustes_sem_acao()) log(Nivel::aviso, "core", "config.json: acoes: não existe a ação " + a);
         api->ligar(pasta + "/dados");
         log(Nivel::info, "core", std::to_string(acoes.quantas()) + " ações prontas em " + std::to_string(static_cast<int>(agora_ms() - comeco)) + " ms");
@@ -210,6 +227,7 @@ namespace
 
     void Core::ver_jogadores()
     {
+        if (!eventos.ligado("jogador.entrou") && !eventos.ligado("jogador.pronto") && !eventos.ligado("jogador.saiu")) return;
         std::map<std::string, Online> agora;
         for (const auto& j : jogadores::todos())
         {
@@ -230,7 +248,7 @@ namespace
         carregador::tique(t);
         if (t >= proximo_jogadores)
         {
-            proximo_jogadores = t + config.inteiro("jogadores.intervalo_ms");
+            proximo_jogadores = t + static_cast<double>(config.ms("jogadores.intervalo"));
             ver_jogadores();
         }
         if (t >= proximo_segundo)
@@ -296,7 +314,7 @@ namespace
         {
             const int64_t desde = lua.is_integer() ? lua.get_integer() : 0;
             const uint64_t de = desde >= 0 ? static_cast<uint64_t>(desde) : g->pronto && agora_ms() - g->comeco > 10000 ? g->eventos.ultimo() : 0;
-            if (g->pronto && g->config.ligado("lua.ligado")) r = texto_json(g->eventos.ler(de, 200, {"*"}, 0));
+            if (g->pronto && g->config.ligado("lua.ligado")) r = texto_json(g->eventos.ler(de, 200, g->lua_eventos, 0));
         }
         catch (const std::exception&) {}
         lua.set_string(r);
@@ -327,11 +345,13 @@ class AladoCore : public CppUserModBase
     AladoCore()
     {
         ModName = STR("AladoCore");
-        ModVersion = STR("1.0.0");
+        ModVersion = STR("1.1.0");
         ModDescription = STR("Base dos mods alado");
         ModAuthors = STR("Dominio Alado");
         g = new Core();
-        g->lua_no_lugar = por_biblioteca_lua(g->pasta);
+        Config c; // os mods em Lua ligam antes do primeiro quadro: esta opção se lê já
+        c.carregar(g->pasta + "/config.json", [](const char* n) { return std::getenv(n); });
+        g->lua_no_lugar = !c.ligado("lua.biblioteca") || por_biblioteca_lua(g->pasta);
     }
     ~AladoCore() override
     {

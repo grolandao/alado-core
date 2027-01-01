@@ -18,9 +18,14 @@ namespace alado
         ouvintes_.erase(std::remove_if(ouvintes_.begin(), ouvintes_.end(), [&](const Escuta& e) { return e.dono == dono; }), ouvintes_.end());
     }
 
+    bool Eventos::ligado(const std::string& nome) const
+    {
+        return std::none_of(desligados_.begin(), desligados_.end(), [&](const std::string& p) { return casa(p, nome); });
+    }
+
     bool Eventos::emitir(const std::string& nome, Json dados, int64_t quando)
     {
-        if (std::any_of(desligados_.begin(), desligados_.end(), [&](const std::string& p) { return casa(p, nome); })) return false;
+        if (!ligado(nome)) return false;
         if (fundo_ >= 8) return false; // evento que gera evento que gera evento...
         {
             std::lock_guard t(m_);

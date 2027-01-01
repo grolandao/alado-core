@@ -13,7 +13,8 @@ Uma ação se chama do mesmo jeito em qualquer lugar:
 - **`item`** é o id do item, sem diferenciar maiúsculas. O core confere no próprio jogo se ele existe. Ache o id com `item.buscar`.
 - 👁 = só consulta: na API também aceita GET.
 
-Cada ação pode ser desligada, escondida da API ou ter os limites mudados em `"acoes"`, no [`config.json`](configuracao.md#ajuste-das-ações).
+Cada ação, ou um grupo inteiro, pode ser desligada, escondida da API ou ter os limites mudados no [`config.json`](configuracao.md#ligar-e-desligar).
+Ação desligada responde 404 `acao_desligada`, e a mensagem diz qual opção a desligou.
 Os módulos trazem mais ações; a lista completa do seu servidor está em `GET /v1/acoes`.
 
 ## Ações
@@ -110,9 +111,9 @@ Os módulos trazem mais ações; a lista completa do seu servidor está em `GET 
 |---|---|
 | `item.dar` | Confere a contagem antes e depois. A resposta traz `entregue` e `faltou`: com o inventário quase cheio pode entrar só uma parte |
 | `item.cobrar` | Ou tira tudo o que foi pedido, ou nada. Olha o inventário comum e o de itens essenciais, não o que está equipado |
-| `jogador.teleportar` | Usa a tela de carregamento do jogo. Outro teleporte do mesmo jogador só é aceito depois de `teleporte.intervalo_ms` (10 s): dois encavalados prendem o jogador na tela de carregamento. Montado, o jogador desce antes: a resposta é 202 e o fim vem no evento `jogador.teleportou` ou `jogador.teleporte_falhou` |
+| `jogador.teleportar` | Usa a tela de carregamento do jogo. Outro teleporte do mesmo jogador só é aceito depois de `teleporte.intervalo` (10 s): dois encavalados prendem o jogador na tela de carregamento. Montado, o jogador desce antes (ou o pedido é recusado, com `teleporte.montado`): a resposta é 202 e o fim vem no evento `jogador.teleportou` ou `jogador.teleporte_falhou` |
 | `mensagem.janela` | Abre no meio da tela, com rolagem e OK. Título e texto juntos vão até 1000 caracteres; o que passar é cortado no fim de uma linha e a resposta traz `cortado: true`. O servidor não fica sabendo quando o jogador aperta OK. Use em comandos e eventos, não em algo que dispara toda hora: cada texto diferente ocupa a memória do jogo até reiniciar |
-| `mensagem.avisar` | Quem ainda está carregando recebe quando terminar (até `mensagem.espera_s`). Texto longo vira vários avisos |
+| `mensagem.avisar` | Quem ainda está carregando recebe quando terminar (até `mensagem.espera`). Texto longo vira vários avisos |
 | `jogador.inventario`, `jogador.time`, `jogador.caixa` | Só para quem está online. No time, `fora: true` é o Pal que está fora da esfera |
 | `mundo.mudar_taxa` | Vale na hora e volta sozinho depois de `minutos` (0 = até você tirar com `multiplicador: 1`, ou até reiniciar: nada fica gravado). Cada módulo ou usuário tem o próprio pedido; use `nome` para ter mais de um. Os pedidos se multiplicam (`taxas.juntar`) até `taxas.maximo`. `spawn` só muda os grupos que nascem depois |
 | `mundo.mudar_horario` | `noite` é o que o próprio jogo responde: nos testes, verdadeiro às 23h e à meia-noite, falso das 3h às 22h |

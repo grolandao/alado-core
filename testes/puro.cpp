@@ -8,6 +8,8 @@
 
 #include <sys/stat.h>
 
+#include "alado/tempo.hpp"
+
 #include "puro/acoes.hpp"
 #include "puro/cripto.hpp"
 #include "puro/eventos.hpp"
@@ -61,7 +63,7 @@ static void config()
     Config c;
     c.carregar(p + "/config.json", [&](const char* n) { const auto i = amb.find(n); return i == amb.end() ? nullptr : i->second.c_str(); });
     CONFERE(c.texto("log.nivel") == "detalhe");
-    CONFERE(c.ligado("log.acoes") && c.inteiro("jogadores.intervalo_ms") == 1000); // valor errado: fica o padrão
+    CONFERE(c.ligado("log.acoes") && c.ms("jogadores.intervalo") == 1000); // valor errado: fica o padrão
     CONFERE(c.inteiro("api.porta") == 9000 && c.ligado("api.ligada") && c.lista("api.ips").size() == 2 && c.inteiro("api.threads") == 8);
     std::string a;
     for (const auto& x : c.avisos()) a += x + "\n";
@@ -73,6 +75,71 @@ static void config()
     CONFERE(vazio.avisos().size() == 1);
     CONFERE(!vazio.ligado("api.ligada") && vazio.texto("api.endereco") == "127.0.0.1"); // de fábrica: desligada e só local
     for (const auto& o : opcoes()) CONFERE(vazio.valor(o.chave) == o.padrao);
+}
+
+static std::string juntar(const std::vector<std::string>& l)
+{
+    std::string r;
+    for (const auto& x : l) r += x + "\n";
+    return r;
+}
+
+static void tempos()
+{
+    int64_t s = -1;
+    for (const auto& [t, v] : std::vector<std::pair<std::string, int64_t>>{{"0s", 0}, {"30s", 30}, {"10min", 600}, {"24h", 86400}, {"7d", 604800}, {"1d 12h", 129600}, {"1h 30min 5s", 5405}, {"90s", 90}})
+        CONFERE(tempo::ler(t, s) && s == v);
+    s = 7;
+    for (const char* t : {"", "30", "30 s", "2 minutos", "-5s", "1.5h", "0min", "05s", "12h 1d", "1h 1h", "1h  5s", "1h ", " 1h", "1H", "1m", "sempre", "999999999d", "9999999999s", "s"}) CONFERE(!tempo::ler(t, s) && s == 7);
+    for (const int64_t v : {0, 1, 59, 60, 3600, 86399, 129600, 31536000}) CONFERE(tempo::ler(tempo::escrever(v), s) && s == v);
+    CONFERE(tempo::adivinhar("1 dia e 12 horas") == "1d 12h" && tempo::adivinhar("2 minutos") == "2min" && tempo::adivinhar("20H") == "20h" && tempo::adivinhar("já").empty() && tempo::adivinhar("").empty());
+    CONFERE(tempo::conferir("espera", "2min", s).empty() && s == 120);
+    CONFERE(tempo::conferir("espera", "2 minutos", s) == "\"espera\": \"2 minutos\" se escreve \"2min\"");
+    CONFERE(tempo::conferir("espera", 120, s).find("se escreve \"2min\"") != std::string::npos && s == 120);
+    for (const Json& v : {Json(-1), Json(1.5), Json(true), Json(), Json::array({"30s"}), Json(18446744073709551615ull), Json("\xff")}) CONFERE(tempo::conferir("espera", v, s).find("não serve") != std::string::npos);
+}
+
+static void config_de_tempo()
+{
+    const std::string p = pasta(), arq = p + "/config.json";
+    std::map<std::string, std::string> amb;
+    const auto ler_config = [&](const std::string& j) {
+        escrever(arq, j);
+        Config c;
+        c.carregar(arq, [&](const char* n) { const auto i = amb.find(n); return i == amb.end() ? nullptr : i->second.c_str(); });
+        return c;
+    };
+    // a de fábrica da 1.0.0, inteira: nenhum aviso e os mesmos valores
+    Config velha;
+    velha.carregar("/repo/testes/config-1.0.0.json", nullptr);
+    CONFERE(velha.avisos().empty() && velha.antigas().size() == 10);
+    for (const auto& o : opcoes()) CONFERE(velha.valor(o.chave) == o.padrao && (!o.tempo || velha.ms(o.chave) > 0));
+    // as de agora
+    Config c;
+    c.carregar("/repo/AladoCore/config.json", nullptr);
+    CONFERE(c.avisos().empty() && c.antigas().empty());
+    for (const auto& o : opcoes()) CONFERE(c.valor(o.chave) == o.padrao);
+    CONFERE(c.ms("mensagem.espera") == 120000 && c.segundos("mensagem.espera") == 120 && c.dias("log.guardar") == 14 && c.dias("api.pedidos.guardar") == 30 && c.segundos("api.login.validade") == 43200);
+    // valores mudados com o nome antigo
+    c = ler_config(R"({"log":{"dias":7,"repetidas_s":0},"jogadores":{"intervalo_ms":250},"mensagem":{"espera_s":0},"teleporte":{"espera_desmontar_ms":1500,"intervalo_ms":3000},
+        "api":{"espera_ms":500,"token_minutos":1,"login":{"bloqueio_s":5},"pedidos":{"guardar_dias":3650}}})");
+    CONFERE(c.avisos().empty() && c.dias("log.guardar") == 7 && c.ms("log.repetidas") == 0 && c.ms("jogadores.intervalo") == 250 && c.ms("mensagem.espera") == 0);
+    CONFERE(c.ms("teleporte.espera_desmontar") == 1500 && c.ms("teleporte.intervalo") == 3000 && c.ms("api.espera") == 500 && c.segundos("api.login.validade") == 60 && c.segundos("api.login.bloqueio") == 5 && c.dias("api.pedidos.guardar") == 3650);
+    CONFERE(c.antigas().size() == 7 && juntar(c.antigas()).find("\"log.dias\": 7 se escreve \"log.guardar\": \"7d\"") != std::string::npos); // 250, 1500 e 500 ms não têm outro jeito de escrever
+    // o nome novo; o antigo com o formato novo; os dois juntos
+    c = ler_config(R"({"mensagem":{"espera":"5min","espera_s":30},"log":{"repetidas_s":"1min","guardar":"36h"},"api":{"login":{"validade":"30d"}}})");
+    CONFERE(c.segundos("mensagem.espera") == 300 && c.segundos("log.repetidas") == 60 && c.dias("log.guardar") == 2 && c.segundos("api.login.validade") == 2592000);
+    CONFERE(c.avisos().size() == 1 && c.avisos()[0].find("juntas") != std::string::npos);
+    // errados: ficam no padrão, e o aviso diz o certo
+    c = ler_config(R"({"mensagem":{"espera":"2 minutos"},"log":{"guardar":14,"repetidas_s":3601},"teleporte":{"intervalo":"1s","espera_desmontar_ms":"3 s"},"api":{"espera_ms":true}})");
+    const std::string a = juntar(c.avisos());
+    CONFERE(c.avisos().size() == 6 && c.ms("mensagem.espera") == 120000 && c.dias("log.guardar") == 14 && c.ms("teleporte.intervalo") == 10000 && c.ms("api.espera") == 5000);
+    CONFERE(a.find("se escreve \"2min\"") != std::string::npos && a.find("log.repetidas_s tem de ficar entre 0 e 3600") != std::string::npos && a.find("teleporte.intervalo tem de ficar entre \"3s\" e \"1min\"") != std::string::npos);
+    // ambiente: ganha do arquivo, com os dois nomes
+    amb = {{"ALADO_MENSAGEM_ESPERA_S", "45"}, {"ALADO_LOG_GUARDAR", "3d"}, {"ALADO_LOG_DIAS", "9"}, {"ALADO_API_ESPERA_MS", "750"}, {"ALADO_LOG_REPETIDAS", "10 s"}, {"ALADO_API_USUARIOS", "5"}};
+    c = ler_config(R"({"mensagem":{"espera":"5min"},"api":{"usuarios":[{"usuario":"x","senha":"nao-mostrar"}]}})");
+    CONFERE(c.ms("mensagem.espera") == 45000 && c.dias("log.guardar") == 3 && c.ms("api.espera") == 750 && c.ms("log.repetidas") == 10000 && c.antigas().empty());
+    CONFERE(c.avisos().size() == 2 && juntar(c.avisos()).find("nao-mostrar") == std::string::npos && c.valor("api.usuarios").size() == 1);
 }
 
 static void login()
@@ -115,6 +182,13 @@ static void login()
     CONFERE(u.dentro_do_limite("loja", 0) && u.dentro_do_limite("loja", 1) && !u.dentro_do_limite("loja", 2) && u.dentro_do_limite("loja", 61));
     const std::string t2 = u.entrar("loja", "segredo-da-\"loja\"", "ip", 200).corpo["dados"]["token"];
     CONFERE(u.sair(t2) && !u.do_token(t2, 201));
+    Usuarios poucas;
+    Usuarios::Limites duas;
+    duas.sessoes = 2;
+    poucas.carregar(lista(), duas);
+    std::vector<std::string> ts;
+    for (int i = 0; i < 3; ++i) ts.push_back(poucas.entrar("loja", "segredo-da-\"loja\"", "ip", i).corpo["dados"]["token"]);
+    CONFERE(!poucas.do_token(ts[0], 3) && poucas.do_token(ts[1], 3) && poucas.do_token(ts[2], 3));
     Usuarios de_novo; // na segunda partida a senha já é o resumo
     CONFERE(de_novo.carregar(lista(), {}).size() == 1 && de_novo.entrar("loja", "segredo-da-\"loja\"", "ip", 0).codigo == 200);
 }
@@ -161,6 +235,47 @@ static void acoes()
     CONFERE(!a.achar("xp.dar") && a.achar("item.dar"));
 }
 
+static void partes_desligadas()
+{
+    const auto fazer = [](const Json& d, const Origem&) { return Resposta::certo(d); };
+    const Origem loja{Origem::api, "loja", {"item.*", "log.*"}}, curioso{Origem::api, "x", {"pal.*"}}, kits{Origem::modulo, "kits", {}}, lua{Origem::lua, "", {"*"}};
+    for (const auto& p : partes()) // toda parte tem a opção dela, ligada de fábrica
+        CONFERE(std::any_of(opcoes().begin(), opcoes().end(), [&](const Opcao& o) { return std::string(o.chave) == p.opcao && o.padrao == true; }));
+    Acoes a;
+    a.tipo("item", [](Json&, Resposta&) { return true; });
+    const auto av = a.ajustes(Json::parse(R"({"*":{"intervalo":"1s"}, "log.*":{"ativa":false,"api":false}, "log.ler":{"ativa":true}, "item.*":{"ativa":true,"limites":{"quantos":{"max":50}}},
+        "item.buscar":{"limites":{"quantos":{"min":5},"modo":{"valores":["a","b"]},"nada":{"max":1}}}, "x.a":{"intervalo":"5 s"}, "x.b":{"intervalo":"5s","intervalo_ms":100}, "x.c":{"intervalo_ms":300},
+        "x.d":{"limites":{"n":{"padrao":7,"max":8},"m":{"padrao":99},"t":{"valores":["fora"]},"i":{"valores":["Stone"]},"q":{"tamanho":1}}}, "nada.*":{"ativa":false}})"));
+    CONFERE(av.size() == 2);
+    a.desligar({"mensagem.*", "jogador.time"}, "mensagem.ativo");
+    const std::string busca = R"({"parametros":{"quantos":{"tipo":"inteiro","min":1,"max":200,"padrao":1},"modo":{"tipo":"texto","valores":["a","b","c"],"padrao":"a"}}})";
+    for (const char* n : {"log.ler", "log.escrever", "mensagem.avisar", "jogador.time", "jogador.ver", "x.a", "x.b", "x.c"}) CONFERE(a.criar(n, "core", "{}", true, fazer).empty());
+    CONFERE(a.criar("item.buscar", "core", busca, true, fazer).empty());
+    CONFERE(a.criar("x.d", "x", R"({"parametros":{"n":{"tipo":"inteiro","padrao":1},"m":{"tipo":"inteiro","max":9,"padrao":1},"t":{"tipo":"texto","valores":["dentro"],"padrao":"dentro"},"i":{"tipo":"item"},"q":{"tipo":"inteiro"}}})", true, fazer).empty());
+    CONFERE(a.quantas() == 7 && a.desligadas().size() == 3 && a.lista(lua).size() == 7);
+    // desligada: 404 como a que não existe, com outro erro e o nome da opção. Igual para módulo, Lua e core
+    for (const Origem& q : {kits, lua, Origem{}})
+    {
+        const Resposta r = a.executar("mensagem.avisar", Json::object(), q, 0);
+        CONFERE(r.codigo == 404 && r.corpo["erro"] == "acao_desligada" && r.corpo["mensagem"].get<std::string>().find("mensagem.ativo") != std::string::npos);
+    }
+    CONFERE(a.executar("log.escrever", Json::object(), kits, 0).corpo["mensagem"].get<std::string>().find("acoes.log.*.ativa") != std::string::npos);
+    CONFERE(a.executar("mensagem.avisar", 5, kits, 0).corpo["erro"] == "acao_desligada");
+    CONFERE(a.executar("mensagem.avisar", Json::object(), curioso, 0).codigo == 403 && a.executar("log.escrever", Json::object(), loja, 0).corpo["erro"] == "acao_desconhecida"); // sem permissão ou fechada: não conta nada
+    CONFERE(a.executar("log.ler", Json::object(), kits, 0).codigo == 200 && a.executar("jogador.ver", Json::object(), kits, 0).codigo == 200); // o nome exato ganha do grupo
+    // intervalo: "1s" veio do "*"
+    CONFERE(a.executar("jogador.ver", Json::object(), kits, 999).codigo == 429 && a.executar("jogador.ver", Json::object(), kits, 1000).codigo == 200);
+    CONFERE(a.achar("x.a")->intervalo_ms == 1000 && a.achar("x.b")->intervalo_ms == 5000 && a.achar("x.c")->intervalo_ms == 300);
+    // limites: min do exato, max do grupo; o padrão 1 ficou de fora
+    CONFERE(a.executar("item.buscar", {{"quantos", 50}}, kits, 0).corpo["dados"]["modo"] == "a" && a.executar("item.buscar", {{"quantos", 51}}, kits, 5000).codigo == 400);
+    CONFERE(a.executar("item.buscar", {{"quantos", 5}, {"modo", "c"}}, kits, 5000).codigo == 400 && a.executar("item.buscar", Json::object(), kits, 5000).corpo["parametro"] == "quantos");
+    const Resposta d = a.executar("x.d", {{"i", "Stone"}}, kits, 0);
+    CONFERE(d.codigo == 200 && d.corpo["dados"]["n"] == 7 && d.corpo["dados"]["m"] == 1 && d.corpo["dados"]["t"] == "dentro");
+    CONFERE(a.executar("x.d", {{"i", "Wood"}}, kits, 5000).codigo == 400 && a.executar("x.d", {{"n", 9}}, kits, 5000).codigo == 400);
+    CONFERE(a.avisos().size() == 5); // buscar: padrão fora, nada; x.d: m, t, q
+    CONFERE(a.ajustes_sem_acao() == std::vector<std::string>{"nada.*"});
+}
+
 static void eventos()
 {
     Eventos e;
@@ -168,6 +283,7 @@ static void eventos()
     int ouvidos = 0;
     e.ouvir("m", "chat.*", [&](const std::string&, const Json&) { ++ouvidos; });
     e.ouvir("m", "volta.eterna", [&](const std::string& n, const Json&) { e.emitir(n, {}, 0); });
+    CONFERE(e.ligado("chat.mensagem") && !e.ligado("segredo.x"));
     CONFERE(e.emitir("chat.mensagem", {{"texto", "oi"}}, 1) && !e.emitir("segredo.x", {}, 1) && ouvidos == 1);
     CONFERE(e.ler(0, 10, {"*"}, 0)["eventos"].size() == 1 && e.ler(1, 10, {"*"}, 0)["eventos"].empty());
     CONFERE(e.ler(0, 10, {"evento.jogador.*"}, 0)["eventos"].empty() && e.ler(0, 10, {"evento.chat.*"}, 0)["eventos"].size() == 1);
@@ -326,6 +442,14 @@ static void registro()
     r.encerrar(); // grava tudo antes de sair
     const std::string m = conteudo(p + "/muitas-" + dia + ".log");
     CONFERE(std::count(m.begin(), m.end(), '\n') == 2000);
+    Registro::Opcoes sem = o;
+    sem.registros = false, sem.dias = 3650; // t0 é antigo
+    Registro sr;
+    sr.configurar(sem, nullptr);
+    CONFERE(sr.registrar("naograva", "loja", {{"a", 1}}, t0) && !sr.registrar("../x", "loja", {}, t0));
+    sr.linha(Nivel::info, "aindagrava", "sim", t0);
+    sr.encerrar();
+    CONFERE(conteudo(p + "/registros/naograva-" + dia + ".jsonl").empty() && !conteudo(p + "/aindagrava-" + dia + ".log").empty());
 }
 
 static void encerrar()
@@ -342,7 +466,7 @@ static void encerrar()
 
 int main()
 {
-    cripto(), config(), login(), acoes(), eventos(), pedidos(), pedido_que_falha(), taxas(), modulos(), texto(), encerrar(), registro();
+    cripto(), config(), tempos(), config_de_tempo(), partes_desligadas(), login(), acoes(), eventos(), pedidos(), pedido_que_falha(), taxas(), modulos(), texto(), encerrar(), registro();
     std::printf("%d conferências, %d erros\n", g_feitos, g_erros);
     return g_erros != 0;
 }

@@ -112,7 +112,7 @@ namespace alado
                 fila.push_back(p);
             }
             std::unique_lock t(p->m);
-            p->mudou.wait_for(t, std::chrono::milliseconds(c.inteiro("api.espera_ms")), [&] { return p->fase >= Pedido::rodando; });
+            p->mudou.wait_for(t, std::chrono::milliseconds(c.ms("api.espera")), [&] { return p->fase >= Pedido::rodando; });
             if (p->fase == Pedido::esperando) // o jogo nem começou: cancela, e nada foi feito
             {
                 p->fase = Pedido::desistiu;
@@ -147,6 +147,7 @@ namespace alado
             http.Post(R"(/v1/acoes/([a-z0-9_.]{1,64}))", com_login([this](const httplib::Request& q, const Usuario& u) { return pedido(q, u); }));
 
             http.Get("/v1/eventos", com_login([this](const httplib::Request& q, const Usuario& u) {
+                if (!c.ligado("api.eventos.ativo")) return Resposta::falha(404, "eventos_desligados", "a leitura de eventos está desligada no config.json do AladoCore (api.eventos.ativo)");
                 const auto n = [&](const char* k, long long padrao, long long max) {
                     if (!q.has_param(k)) return padrao;
                     const std::string t = q.get_param_value(k);
@@ -154,7 +155,7 @@ namespace alado
                     return std::min(max, std::stoll(t));
                 };
                 const long long desde = n("desde", 0, 1LL << 60), quantos = n("quantos", 100, 1000);
-                long long espera = n("espera_s", 0, 30);
+                long long espera = n("espera_s", 0, c.segundos("api.eventos.espera_max"));
                 if (desde < 0 || quantos < 1 || espera < 0) return Resposta::falha(400, "pedido_invalido", "desde, quantos e espera_s são números");
                 // Quem espera ocupa uma thread: metade delas fica livre para os outros pedidos
                 struct Vaga { std::atomic<int>& n; int eu = ++n; ~Vaga() { --n; } } vaga{esperando_eventos};
@@ -233,13 +234,14 @@ namespace alado
             return false;
         };
         Usuarios::Limites l;
-        l.token_s = c.inteiro("api.token_minutos") * 60;
+        l.token_s = c.segundos("api.login.validade");
         l.tentativas = c.inteiro("api.login.tentativas");
-        l.bloqueio_s = c.inteiro("api.login.bloqueio_s");
+        l.bloqueio_s = c.segundos("api.login.bloqueio");
         l.por_minuto = c.inteiro("api.limite_por_minuto");
+        l.sessoes = c.inteiro("api.login.sessoes");
         for (const auto& a : d.usuarios.carregar(c.valor("api.usuarios"), l)) d.log(Nivel::aviso, a);
         if (!d.usuarios.quantos()) return nao("nenhum usuário válido em api.usuarios, no config.json");
-        if (const std::string m = d.pedidos.abrir(pasta_dados + "/pedidos.jsonl", c.inteiro("api.pedidos.guardar_dias"), std::time(nullptr)); !m.empty())
+        if (const std::string m = d.pedidos.abrir(pasta_dados + "/pedidos.jsonl", c.dias("api.pedidos.guardar"), std::time(nullptr)); !m.empty())
             return nao("não consigo gravar em dados/pedidos.jsonl: " + m);
 
         const std::string endereco = c.texto("api.endereco");
@@ -247,10 +249,11 @@ namespace alado
         const int threads = c.inteiro("api.threads");
         d.http.new_task_queue = [threads] { return new httplib::ThreadPool(static_cast<size_t>(threads), 0, 256); };
         d.http.set_payload_max_length(static_cast<size_t>(c.inteiro("api.corpo_max_kb")) * 1024);
-        d.http.set_read_timeout(5);
-        d.http.set_write_timeout(5);
+        const int parada = c.segundos("api.conexao_parada");
+        d.http.set_read_timeout(parada);
+        d.http.set_write_timeout(parada);
         d.http.set_keep_alive_max_count(100);
-        d.http.set_keep_alive_timeout(5);
+        d.http.set_keep_alive_timeout(parada);
         d.http.set_socket_options([](auto s) { // sem SO_REUSEPORT: porta já usada tem de dar erro
             const int um = 1;
             ::setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &um, sizeof(um));
